@@ -96,15 +96,15 @@ button.alt{background:var(--card);color:var(--fg);border:1px solid var(--ln)}
 <div class="card">
 <p>পদ্ধতি</p>
 <div class="chips" data-g="mode"><button data-v="cal" class="on">ক্যালিব্রেশন</button><button data-v="ai">AI ভিশন</button></div>
-<p>ছবিতে কোন রং নিচে?</p>
-<div class="chips" data-g="orient"><button data-v="w" class="on">সাদা নিচে</button><button data-v="b">কালো নিচে</button></div>
-<p>চাল কার?</p>
-<div class="chips" data-g="turn"><button data-v="w" class="on">সাদার চাল</button><button data-v="b">কালোর চাল</button></div>
+<p id="orientlbl">ছবিতে কোন রং নিচে?</p>
+<div class="chips" data-g="orient" id="orientbox"><button data-v="w" class="on">সাদা নিচে</button><button data-v="b">কালো নিচে</button></div>
+<p id="turnlbl">চাল কার?</p>
+<div class="chips" data-g="turn" id="turnbox"><button data-v="w" class="on">সাদার চাল</button><button data-v="b">কালোর চাল</button></div>
 <label class="fbtn">🖼️ গ্যালারি থেকে ছবি<input id="file" type="file" accept="image/*" hidden></label>
 <div id="smsg"></div>
 <canvas id="prev"></canvas>
 <div id="calbox"><div class="hint">প্রথমবার: অ্যাপের শুরুর পজিশনের (৩২টি গুটি আগের জায়গায়) একটি স্ক্রিনশট বেছে বোর্ডের ওপর-বাম ও নিচ-ডান কোণ ট্যাপ করুন, তারপর শেখান। এরপর একই অ্যাপের যেকোনো ছবি স্ক্যান হবে।</div><button onclick="train()">🎓 শুরুর পজিশন শেখান</button></div>
-<div id="aibox" style="display:none"><div class="chips" data-g="ai"><button data-v="gemini" class="on">Gemini (ফ্রি)</button><button data-v="anthropic">Anthropic</button></div><div class="hint" id="aihint">Gemini AI ভিশনের জন্য ফ্রি Gemini API key ও ইন্টারনেট লাগবে। কোণ ট্যাপ না করলে পুরো ছবি পড়া হবে।</div><input id="key" type="password" placeholder="AIza..."></div>
+<div id="aibox" style="display:none"><div class="chips" data-g="ai"><button data-v="gemini" class="on">Gemini (ফ্রি)</button><button data-v="anthropic">Anthropic</button></div><div class="chips" data-g="gmodel" id="gmodelbox"><button data-v="gemini-3.5-flash" class="on">3.5 Flash</button><button data-v="gemini-3.8-flash">3.8 Flash</button><button data-v="gemini-2.5-flash">2.5 Flash</button></div><div class="hint" id="aihint">ছবি বেছে নিলেই AI নিজে বোর্ড খুঁজে গুটি সাজাবে। ফ্রি Gemini API key ও ইন্টারনেট লাগবে।</div><input id="key" type="password" placeholder="AIza..."></div>
 <div style="margin-top:8px"><button onclick="doScan()">🔍 স্ক্যান করুন</button></div>
 <div id="rhint" class="hint" style="display:none">ভুল গুটি থাকলে ঘরে ট্যাপ করে বদলান।</div>
 <div id="rb"></div>
@@ -194,19 +194,22 @@ function doMove(f,t,p){
 
 /* ---------- Photo scan ---------- */
 let startFen=null;
-const SC={img:null,rect:null,pts:[],mode:'cal',orient:'w',turn:'w',me:'w',ai:'gemini',rows:null,tpl:null,rf:null};
-try{SC.tpl=JSON.parse(localStorage.getItem('mc_tpl')||'null');SC.rf=JSON.parse(localStorage.getItem('mc_rf')||'null');$('key').value=localStorage.getItem('mc_key_gemini')||'';}catch(e){}
+const SC={img:null,rect:null,pts:[],mode:'cal',orient:'w',turn:'w',me:'w',ai:'gemini',gmodel:'gemini-3.5-flash',rows:null,tpl:null,rf:null};
+try{SC.tpl=JSON.parse(localStorage.getItem('mc_tpl')||'null');SC.rf=JSON.parse(localStorage.getItem('mc_rf')||'null');$('key').value=localStorage.getItem('mc_key_gemini')||'';SC.gmodel=localStorage.getItem('mc_gmodel')||'gemini-3.5-flash';}catch(e){}
 const NN=20;
 function msg(t){$('smsg').textContent=t;$('smsg').scrollIntoView({block:'nearest'});}
 function openScan(){$('scan').style.display='block';updScan();}
 function closeScan(){$('scan').style.display='none';}
 function updScan(){$('calbox').style.display=SC.mode==='cal'?'block':'none';$('aibox').style.display=SC.mode==='ai'?'block':'none';
- const gm=SC.ai==='gemini',h=$('aihint');if(h)h.textContent=gm?'Gemini AI ভিশনের জন্য ফ্রি Gemini API key ও ইন্টারনেট লাগবে। কোণ ট্যাপ না করলে পুরো ছবি পড়া হবে।':'Anthropic AI ভিশনের জন্য Anthropic API key ও ইন্টারনেট লাগবে। কোণ ট্যাপ না করলে পুরো ছবি পড়া হবে।';
+ const man=SC.mode==='cal';['orientlbl','orientbox','turnlbl','turnbox'].forEach(id=>{const e=$(id);if(e)e.style.display=man?'block':'none';});
+ const gb=$('gmodelbox');if(gb){gb.style.display=(SC.mode==='ai'&&SC.ai==='gemini')?'block':'none';gb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===SC.gmodel));}
+ try{localStorage.setItem('mc_gmodel',SC.gmodel);}catch(e){}
+ const gm=SC.ai==='gemini',h=$('aihint');if(h)h.textContent=gm?'ছবি বেছে নিলেই AI নিজে বোর্ড খুঁজে গুটি সাজাবে। ফ্রি Gemini API key ও ইন্টারনেট লাগবে।':'Anthropic AI ভিশনের জন্য Anthropic API key ও ইন্টারনেট লাগবে। কোণ ট্যাপ না করলে পুরো ছবি পড়া হবে।';
  const k=$('key');if(k){k.placeholder=gm?'AIza...':'sk-ant-...';try{k.value=localStorage.getItem(gm?'mc_key_gemini':'mc_key_anthropic')||(gm?'':localStorage.getItem('mc_key')||'');}catch(e){}}}
 $('key').addEventListener('input',()=>{try{localStorage.setItem(SC.ai==='gemini'?'mc_key_gemini':'mc_key_anthropic',$('key').value.trim());}catch(e){}});
-document.querySelectorAll('#scan .chips').forEach(gp=>gp.onclick=e=>{const b=e.target.closest('button');if(!b)return;gp.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));SC[gp.dataset.g]=b.dataset.v;updScan();if(gp.dataset.g==='me'||gp.dataset.g==='turn')updMe();});
+document.querySelectorAll('#scan .chips').forEach(gp=>gp.onclick=e=>{const b=e.target.closest('button');if(!b)return;gp.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));SC[gp.dataset.g]=b.dataset.v;updScan();if(gp.dataset.g==='me'||gp.dataset.g==='turn')updMe();if(gp.dataset.g==='mode'&&SC.mode==='ai'&&SC.img&&!SC.rows)doScan();});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
-  im.onload=()=>{SC.img=im;SC.pts=[];SC.rect=SC.rf;drawPrev();msg(SC.rf?'আগের বোর্ড-ফ্রেম ব্যবহার হচ্ছে। ঠিক না হলে নতুন করে ওপর-বাম কোণ ট্যাপ করুন।':'বোর্ডের ওপর-বাম কোণ ট্যাপ করুন');};
+  im.onload=()=>{SC.img=im;SC.pts=[];SC.rows=null;SC.rect=SC.mode==='ai'?null:SC.rf;drawPrev();if(SC.mode==='ai'){msg('ছবি পেয়েছি, AI বোর্ড খুঁজছে…');doScan();}else msg(SC.rf?'আগের বোর্ড-ফ্রেম ব্যবহার হচ্ছে। ঠিক না হলে নতুন করে ওপর-বাম কোণ ট্যাপ করুন।':'বোর্ডের ওপর-বাম কোণ ট্যাপ করুন');};
   im.src=URL.createObjectURL(f);e.target.value='';};
 function drawPrev(){const cv=$('prev'),im=SC.img;cv.style.display='block';cv.width=Math.min(im.naturalWidth,900);cv.height=cv.width*im.naturalHeight/im.naturalWidth;
   const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);const R=SC.rect;
@@ -239,7 +242,7 @@ function scanCal(){if(!SC.tpl)throw new Error('আগে ক্যালিব�
   const f=feats(),rows=Array.from({length:8},()=>Array(8).fill('.'));
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const[lr,lc]=lg(r,c);rows[lr][lc]=classify(f[r*8+c]);}return rows;}
 async function scanGemini(key,data,q){let lastErr=null;
-  for(const mdl of['gemini-3.5-flash','gemini-3.8-flash','gemini-2.5-flash']){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
+  for(const mdl of[SC.gmodel||'gemini-3.5-flash','gemini-3.5-flash','gemini-3.8-flash','gemini-2.5-flash'].filter((v,i,s)=>s.indexOf(v)===i)){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
     try{const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'content-type':'application/json'},signal:ctl.signal,
       body:JSON.stringify({contents:[{parts:[{inlineData:{mimeType:'image/jpeg',data}},{text:q}]}]})});
       const j=await res.json();
@@ -257,14 +260,16 @@ async function scanAI(){const key=$('key').value.trim();if(!key)throw new Error(
   const im=SC.img,R=SC.rect||{x:0,y:0,w:1,h:1},W=im.naturalWidth,H=im.naturalHeight,sw=R.w*W,sh=R.h*H,k=Math.min(1,1000/Math.max(sw,sh)),cv=document.createElement('canvas');
   cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cv.getContext('2d').drawImage(im,R.x*W,R.y*H,sw,sh,0,0,cv.width,cv.height);
   const data=cv.toDataURL('image/jpeg',.9).split(',')[1];
-  const q='This is a chess board image. Read every square exactly as displayed: first row = top row of the image, columns left to right, regardless of whose side is at the bottom. Verify each piece colour and type carefully. Reply with ONLY JSON: {"rows":["8 chars","8 chars",...8 strings]} using K Q R B N P for white pieces, k q r b n p for black pieces and . for empty squares.';
+  const q='This is a chess board image. First find the chess board in the image. Read every square exactly as displayed: first row = top row of the image, columns left to right, regardless of whose side is at the bottom. Also tell me which colour is at the bottom of the image (w for white, b for black) and whose turn it is: if a king is in check, that side moves, otherwise the bottom side moves. Verify each piece colour and type carefully. Reply with ONLY JSON: {"rows":["8 chars","8 chars",...8 strings],"orient":"w","turn":"w"} using K Q R B N P for white pieces, k q r b n p for black pieces and . for empty squares.';
   const t=SC.ai==='gemini'?await scanGemini(key,data,q):await scanAnthropic(key,data,q),m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('উত্তর পড়া যায়নি');
-  const a=JSON.parse(m[0]).rows;if(!a||a.length!==8||a.some(s=>s.length!==8))throw new Error('AI ৮×৮ বোর্ড দেয়নি, আবার চেষ্টা করুন');
+  const mo=JSON.parse(m[0]),a=mo.rows;if(!a||a.length!==8||a.some(s=>s.length!==8))throw new Error('AI ৮×৮ বোর্ড দেয়নি, আবার চেষ্টা করুন');
+  if(mo.orient==='w'||mo.orient==='b')SC.orient=mo.orient;if(mo.turn==='w'||mo.turn==='b')SC.turn=mo.turn;syncScanChips();
   const rows=Array.from({length:8},()=>Array(8).fill('.'));
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const[lr,lc]=lg(r,c);rows[lr][lc]=a[r][c];}return rows;}
 async function doScan(){if(!SC.img)return msg('আগে গ্যালারি থেকে ছবি বেছে নিন');
   try{msg('স্ক্যান হচ্ছে…');SC.rows=SC.mode==='cal'?scanCal():await scanAI();saveRF();showRes();msg('স্ক্যান শেষ। ভুল থাকলে ঘরে ট্যাপ করে ঠিক করুন, তুমি কোন গুটি খেলবে বেছে নিন, তারপর "খেলুন" চাপুন।');}
   catch(e){msg('ত্রুটি: '+e.message);}}
+function syncScanChips(){document.querySelectorAll('#scan .chips[data-g="orient"] button').forEach(x=>x.classList.toggle('on',x.dataset.v===SC.orient));document.querySelectorAll('#scan .chips[data-g="turn"] button').forEach(x=>x.classList.toggle('on',x.dataset.v===SC.turn));}
 function showRes(){let h='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ch=SC.rows[r][c],w=ch!=='.'&&ch===ch.toUpperCase();
   h+=`<div class="sq ${(r+c)%2?'d':'l'}" onclick="cyc(${r},${c})">${ch==='.'?'':`<div class="pc ${w?'w':'b'}">${G[ch.toLowerCase()]}</div>`}</div>`;}
   const rb=$('rb');rb.innerHTML=h;rb.style.display='grid';$('playbtn').style.display='block';$('rhint').style.display='block';

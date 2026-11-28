@@ -116,7 +116,7 @@ const g=new Chess();
 let me='w',view='w',sel=null,tg=[],last=null,busy=false,pend=null,LV=1,tok=0,ff=false;
 const G={p:'♟\uFE0E',n:'♞\uFE0E',b:'♝\uFE0E',r:'♜\uFE0E',q:'♛\uFE0E',k:'♚\uFE0E'};
 const V={p:100,n:320,b:335,r:500,q:900,k:0};
-const CFG=[{t:1500},{t:4500},{t:9000}];
+const CFG=[{t:100},{t:250},{t:500}];
 const $=id=>document.getElementById(id);
 function lvl(b){LV=+b.dataset.l;document.querySelectorAll('#lv button').forEach(x=>x.classList.toggle('on',x===b));}
 function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),k=a.createGain();o.type='triangle';o.frequency.value=260;k.gain.setValueAtTime(.15,a.currentTime);k.gain.exponentialRampToValueAtTime(.001,a.currentTime+.09);o.connect(k);k.connect(a.destination);o.start();o.stop(a.currentTime+.1);}catch(e){}}
@@ -184,7 +184,7 @@ function clk(n){
 function prom(t){$('promo').style.display='none';doMove(pend.from,pend.to,t);}
 function doMove(f,t,p){
   const mv=g.turn();last=g.move({from:f,to:t,promotion:p||'q'});sel=null;tg=[];beep();render(true);
-  if(ff&&mv!==me)ff=false;if(!g.game_over()&&!ff&&g.turn()!==me)setTimeout(bot,250);
+  if(ff&&mv!==me)ff=false;if(!g.game_over()&&!ff&&g.turn()!==me)bot();
 }
 
 /* ---------- Photo scan ---------- */
@@ -418,7 +418,7 @@ function bot(){
       if(m){const e=(botW?s:-s)/100;$('info').textContent=`গভীরতা ${d} · ${(n/1000|0)}K নোড · মূল্যায়ন ${e>0?'+':''}${Math.abs(e)>250?'#':e.toFixed(2)}`;}
       fin(m?Eng.uci(m):null);
     },64,(d)=>{if(my===tok)$('status').textContent='বট ভাবছে… (গভীরতা '+d+')';},()=>my===tok);
-  },60);
+  },0);
 }
 </script>
 </body>

@@ -98,7 +98,7 @@ button.alt{background:var(--card);color:var(--fg);border:1px solid var(--ln)}
 <div class="chips" data-g="mode"><button data-v="cal" class="on">ক্যালিব্রেশন</button><button data-v="ai">AI ভিশন</button></div>
 <p>ছবিতে কোন রং নিচে?</p>
 <div class="chips" data-g="orient"><button data-v="w" class="on">সাদা নিচে</button><button data-v="b">কালো নিচে</button></div>
-<p>চাল কার? (বট এই পক্ষে খেলবে)</p>
+<p>চাল কার?</p>
 <div class="chips" data-g="turn"><button data-v="w" class="on">সাদার চাল</button><button data-v="b">কালোর চাল</button></div>
 <label class="fbtn">🖼️ গ্যালারি থেকে ছবি<input id="file" type="file" accept="image/*" hidden></label>
 <div id="smsg"></div>
@@ -108,6 +108,11 @@ button.alt{background:var(--card);color:var(--fg);border:1px solid var(--ln)}
 <div style="margin-top:8px"><button onclick="doScan()">🔍 স্ক্যান করুন</button></div>
 <div id="rhint" class="hint" style="display:none">ভুল গুটি থাকলে ঘরে ট্যাপ করে বদলান।</div>
 <div id="rb"></div>
+<div id="mebox" style="display:none;margin-top:8px">
+<p>তুমি কোন গুটি খেলবে?</p>
+<div class="chips" data-g="me"><button data-v="w" class="on">⚪ সাদা</button><button data-v="b">⚫ কালো</button></div>
+<p id="botline" class="hint"></p>
+</div>
 <button id="playbtn" style="display:none" onclick="playScan()">▶ এই পজিশনে খেলুন</button>
 <button class="alt" onclick="closeScan()">বন্ধ করুন</button>
 </div></div></div>
@@ -189,14 +194,14 @@ function doMove(f,t,p){
 
 /* ---------- Photo scan ---------- */
 let startFen=null;
-const SC={img:null,rect:null,pts:[],mode:'cal',orient:'w',turn:'w',rows:null,tpl:null,rf:null};
+const SC={img:null,rect:null,pts:[],mode:'cal',orient:'w',turn:'w',me:'w',rows:null,tpl:null,rf:null};
 try{SC.tpl=JSON.parse(localStorage.getItem('mc_tpl')||'null');SC.rf=JSON.parse(localStorage.getItem('mc_rf')||'null');$('key').value=localStorage.getItem('mc_key')||'';}catch(e){}
 const NN=20;
 function msg(t){$('smsg').textContent=t;$('smsg').scrollIntoView({block:'nearest'});}
 function openScan(){$('scan').style.display='block';updScan();}
 function closeScan(){$('scan').style.display='none';}
 function updScan(){$('calbox').style.display=SC.mode==='cal'?'block':'none';$('aibox').style.display=SC.mode==='ai'?'block':'none';}
-document.querySelectorAll('#scan .chips').forEach(gp=>gp.onclick=e=>{const b=e.target.closest('button');if(!b)return;gp.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));SC[gp.dataset.g]=b.dataset.v;updScan();});
+document.querySelectorAll('#scan .chips').forEach(gp=>gp.onclick=e=>{const b=e.target.closest('button');if(!b)return;gp.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));SC[gp.dataset.g]=b.dataset.v;updScan();if(gp.dataset.g==='me'||gp.dataset.g==='turn')updMe();});
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();
   im.onload=()=>{SC.img=im;SC.pts=[];SC.rect=SC.rf;drawPrev();msg(SC.rf?'আগের বোর্ড-ফ্রেম ব্যবহার হচ্ছে। ঠিক না হলে নতুন করে ওপর-বাম কোণ ট্যাপ করুন।':'বোর্ডের ওপর-বাম কোণ ট্যাপ করুন');};
   im.src=URL.createObjectURL(f);e.target.value='';};
@@ -243,11 +248,13 @@ async function scanAI(){const key=$('key').value.trim();if(!key)throw new Error(
   const rows=Array.from({length:8},()=>Array(8).fill('.'));
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const[lr,lc]=lg(r,c);rows[lr][lc]=a[r][c];}return rows;}
 async function doScan(){if(!SC.img)return msg('আগে গ্যালারি থেকে ছবি বেছে নিন');
-  try{msg('স্ক্যান হচ্ছে…');SC.rows=SC.mode==='cal'?scanCal():await scanAI();saveRF();showRes();msg('স্ক্যান শেষ। ভুল থাকলে ঘরে ট্যাপ করে ঠিক করুন, তারপর "খেলুন" চাপুন।');}
+  try{msg('স্ক্যান হচ্ছে…');SC.rows=SC.mode==='cal'?scanCal():await scanAI();saveRF();showRes();msg('স্ক্যান শেষ। ভুল থাকলে ঘরে ট্যাপ করে ঠিক করুন, তুমি কোন গুটি খেলবে বেছে নিন, তারপর "খেলুন" চাপুন।');}
   catch(e){msg('ত্রুটি: '+e.message);}}
 function showRes(){let h='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){const ch=SC.rows[r][c],w=ch!=='.'&&ch===ch.toUpperCase();
   h+=`<div class="sq ${(r+c)%2?'d':'l'}" onclick="cyc(${r},${c})">${ch==='.'?'':`<div class="pc ${w?'w':'b'}">${G[ch.toLowerCase()]}</div>`}</div>`;}
-  const rb=$('rb');rb.innerHTML=h;rb.style.display='grid';$('playbtn').style.display='block';$('rhint').style.display='block';}
+  const rb=$('rb');rb.innerHTML=h;rb.style.display='grid';$('playbtn').style.display='block';$('rhint').style.display='block';
+  SC.me=SC.turn;document.querySelectorAll('#mebox .chips button').forEach(x=>x.classList.toggle('on',x.dataset.v===SC.me));$('mebox').style.display='block';updMe();}
+function updMe(){const b=$('botline');if(b)b.textContent='বট খেলবে: '+(SC.me==='w'?'⚫ কালো':'⚪ সাদা');}
 function cyc(r,c){const L='.PNBRQKpnbrqk',i=L.indexOf(SC.rows[r][c]);SC.rows[r][c]=L[(i+1)%L.length];showRes();}
 function playScan(){const R=SC.rows;let wk=0,bk=0,bad=false;
   const pl=R.map((row,ri)=>{let s='',n=0;for(const ch of row){if(ch==='.')n++;else{if(n){s+=n;n=0;}s+=ch;if(ch==='K')wk++;if(ch==='k')bk++;if((ch==='P'||ch==='p')&&(ri===0||ri===7))bad=true;}}if(n)s+=n;return s;}).join('/');
@@ -256,8 +263,8 @@ function playScan(){const R=SC.rows;let wk=0,bk=0,bad=false;
   const fen=`${pl} ${SC.turn} ${ca||'-'} - 0 1`;
   if(!g.load(fen))return msg('পজিশন বৈধ নয়, গুটি ঠিক করুন');
   if(g.game_over())return msg('এই পজিশনে খেলা শেষ (চেকমেট/ড্র)');
-  startFen=fen;ff=false;tok++;me=SC.turn==='w'?'b':'w';view=me;sel=null;tg=[];last=null;busy=false;
-  closeScan();$('pick').style.display='none';$('game').style.display='block';$('info').textContent='';render();bot();}
+  startFen=fen;ff=false;tok++;me=SC.me||SC.turn;view=me;sel=null;tg=[];last=null;busy=false;
+  closeScan();$('pick').style.display='none';$('game').style.display='block';$('info').textContent='';render();if(g.turn()!==me)bot();}
 
 /* ---------- Engine ---------- */
 const Eng=(function(){

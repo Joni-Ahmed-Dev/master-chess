@@ -238,10 +238,17 @@ function classify(v){let e=0;for(let i=0;i<v.length;i++)e+=Math.abs(v[i]);e/=v.l
 function scanCal(){if(!SC.tpl)throw new Error('আগে ক্যালিব্রেশন করে শুরুর পজিশন শেখান');if(!SC.rect)throw new Error('বোর্ডের দুই কোণ ট্যাপ করুন');
   const f=feats(),rows=Array.from({length:8},()=>Array(8).fill('.'));
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){const[lr,lc]=lg(r,c);rows[lr][lc]=classify(f[r*8+c]);}return rows;}
-async function scanGemini(key,data,q){const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({contents:[{parts:[{inlineData:{mimeType:'image/jpeg',data}},{text:q}]}]})});
-  const j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||'Gemini API ত্রুটি');
-  const t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(x=>x.text||'').join('');if(!t)throw new Error('উত্তর পড়া যায়নি');return t;}
+async function scanGemini(key,data,q){let lastErr=null;
+  for(const mdl of['gemini-3.5-flash','gemini-3.8-flash','gemini-2.5-flash']){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
+    try{const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'content-type':'application/json'},signal:ctl.signal,
+      body:JSON.stringify({contents:[{parts:[{inlineData:{mimeType:'image/jpeg',data}},{text:q}]}]})});
+      const j=await res.json();
+      if(res.ok){const t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(x=>x.text||'').join('');if(!t)throw new Error('উত্তর পড়া যায়নি');return t;}
+      lastErr=new Error((j.error&&j.error.message)||'Gemini API ত্রুটি');
+      if(res.status===400||res.status===401||res.status===403||res.status===429)throw lastErr;
+    }catch(e){if(e&&e.name==='AbortError'){lastErr=new Error(mdl+' সাড়া দিচ্ছে না, অন্য মডেল চেষ্টা করছি');continue;}if(lastErr&&e===lastErr)throw e;if(e&&e.message&&e.message.indexOf('উত্তর পড়া যায়নি')===0)throw e;lastErr=e;}
+    finally{clearTimeout(to);}}
+  throw lastErr||new Error('Gemini API ত্রুটি');}
 async function scanAnthropic(key,data,q){const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:600,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data}},{type:'text',text:q}]}]})});
   const j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||'API ত্রুটি');
